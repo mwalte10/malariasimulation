@@ -122,6 +122,7 @@ reset_target <- function(variables, events, target, state, parameters, timestep)
 
     # hrp2
     variables$hrp2$queue_update(0, target)
+    variables$hrp2_origin$queue_update(0, target)
 
     # vaccination
     variables$last_pev_timestep$queue_update(-1, target)

@@ -294,6 +294,16 @@ create_variables <- function(parameters) {
   # (parameters$hrp2_scale) once the underlying infection has actually
   # cleared (state == 'S') - see R/hrp2.R
   hrp2 <- individual::IntegerVariable$new(rep(0, size))
+  # Which kind of infection last set hrp2 = 1: 1 = clinical (D or Tr),
+  # 2 = asymptomatic (A), 0 = never set or reset at death. Lets RDT
+  # sensitivity be applied by origin after simulation (R/hrp2.R).
+  hrp2_origin <- individual::IntegerVariable$new(rep(0, size))
+  # Detectability draw u ~ U(0, 1), redrawn at each new asymptomatic
+  # infection. The infection is LM-detectable at time t if
+  # u < probability_of_detection(t), and HRP2 is set at onset if
+  # u < hrp2_asymptomatic_prob x probability_of_detection(onset), so LM and
+  # HRP2 detection share one draw instead of being independent.
+  detect_u <- individual::DoubleVariable$new(stats::runif(size))
 
   if(parameters$parasite == "vivax"){
     ls_drug <- individual::IntegerVariable$new(rep(0, size))
@@ -323,6 +333,8 @@ create_variables <- function(parameters) {
     drug = drug,
     drug_time = drug_time,
     hrp2 = hrp2,
+    hrp2_origin = hrp2_origin,
+    detect_u = detect_u,
     last_pev_timestep = last_pev_timestep,
     last_eff_pev_timestep = last_eff_pev_timestep,
     pev_profile = pev_profile,

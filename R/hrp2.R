@@ -85,6 +85,10 @@ update_hrp2_and_render_infections <- function(
     timestep
   )
 
+  # One detectability draw per new asymptomatic infection, shared by HRP2
+  # (here) and LM detection (read back from detect_u when rendering), so the
+  # two tests detect the same asymptomatic infections rather than
+  # independent subsets of them.
   hrp2_positive_A <- to_A
   if (to_A$size() > 0) {
     hrp2_prob <- hrp2_asymptomatic_probability(
@@ -92,12 +96,20 @@ update_hrp2_and_render_infections <- function(
       if (parameters$parasite == "falciparum") variables$id$get_values(to_A) else NULL,
       parameters
     )
-    hrp2_positive_A <- bitset_at(to_A, bernoulli_multi_p(hrp2_prob))
+    u <- stats::runif(to_A$size())
+    variables$detect_u$queue_update(u, to_A)
+    hrp2_positive_A <- bitset_at(to_A, which(u < hrp2_prob))
   }
 
-  new_hrp2_positive <- to_D$copy()$or(treated)$or(hrp2_positive_A)
-  if (new_hrp2_positive$size() > 0) {
-    variables$hrp2$queue_update(1, new_hrp2_positive)
+  # hrp2_origin: what set HRP2 most recently, clinical (1) or asymptomatic (2)
+  new_hrp2_clinical <- to_D$copy()$or(treated)
+  if (hrp2_positive_A$size() > 0) {
+    variables$hrp2$queue_update(1, hrp2_positive_A)
+    variables$hrp2_origin$queue_update(2, hrp2_positive_A)
+  }
+  if (new_hrp2_clinical$size() > 0) {
+    variables$hrp2$queue_update(1, new_hrp2_clinical)
+    variables$hrp2_origin$queue_update(1, new_hrp2_clinical)
   }
 }
 
