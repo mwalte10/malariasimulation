@@ -305,20 +305,19 @@
 #' please set HRP2 parameters with the convenience function
 #' \code{\link{set_hrp2_parameters}}
 #'
-#' * hrp2_scale - mean duration between an infection actually clearing
-#' (state == 'S') and HRP2 becoming undetectable, in timesteps. Individuals
-#' remain HRP2 positive with no decay while still infected (D/A/U/Tr); once
-#' they reach S, HRP2 clears via a constant per-timestep hazard of
-#' 1/hrp2_scale, the same exponential/memoryless convention used for
-#' clearing infections elsewhere in the model (e.g. dd/da/du/dt). The same
-#' hazard is used for everyone - treated individuals clear HRP2 sooner only
-#' because their underlying infection resolves faster (Tr -> S) than an
-#' untreated one (D -> A -> U -> S); default = 20 (placeholder, not yet
+#' * hrp2_scale - mean duration of HRP2 positivity once an infection becomes
+#' subpatent (A -> U) or clears (Tr -> S), in timesteps. Individuals in D/Tr
+#' stay HRP2 positive; in A, HRP2 follows current light-microscopy
+#' detectability (see hrp2_asymptomatic_prob); in U or S, HRP2 clears via a
+#' constant per-timestep hazard of 1/hrp2_scale, the same
+#' exponential/memoryless convention used for clearing infections elsewhere
+#' in the model (e.g. dd/da/du/dt); default = 20 (placeholder, not yet
 #' calibrated)
-#' * hrp2_asymptomatic_prob - probability that a new asymptomatic infection
-#' which is detectable by light microscopy is also HRP2 positive (new
-#' clinical infections are always assumed HRP2 positive); default = 1
-#' (placeholder, not yet calibrated)
+#' * hrp2_asymptomatic_prob - probability that an individual in A who is
+#' currently detectable by light microscopy is also HRP2 positive, applied
+#' each timestep with the same draw as LM detection (clinical infections are
+#' always assumed HRP2 positive); default = 1 (placeholder, not yet
+#' calibrated)
 #'
 #' Age structured mean immunity (/hyponozoite) rendering:
 #' 
