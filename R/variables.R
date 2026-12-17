@@ -300,9 +300,9 @@ create_variables <- function(parameters) {
   hrp2_origin <- individual::IntegerVariable$new(rep(0, size))
   # Detectability draw u ~ U(0, 1), redrawn at each new asymptomatic
   # infection. The infection is LM-detectable at time t if
-  # u < probability_of_detection(t), and HRP2 is set at onset if
-  # u < hrp2_asymptomatic_prob x probability_of_detection(onset), so LM and
-  # HRP2 detection share one draw instead of being independent.
+  # u < probability_of_detection(t). The same draw decides the daily HRP2
+  # production check in A (R/hrp2.R), so HRP2 is topped up on exactly the
+  # days the infection is LM-detectable.
   detect_u <- individual::DoubleVariable$new(stats::runif(size))
 
   if(parameters$parasite == "vivax"){

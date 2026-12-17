@@ -33,13 +33,13 @@ HRP2-based rapid diagnostic tests (RDTs) are widely used to detect malaria, but 
 
 HRP2 positivity is tracked with a single binary state per person: are they currently HRP2 positive, or not? It responds to whether a person is *currently* infected:
 
-* **Becoming positive.** Every new clinical infection (whether or not it goes on to be treated) is marked HRP2 positive immediately. New asymptomatic infections are marked positive with probability `hrp2_asymptomatic_prob * P(detectable by light microscopy)` - i.e. HRP2 is assumed to catch a subset of the asymptomatic infections that LM catches, not all of them (for *P. vivax*, asymptomatic infections are always assumed LM-detectable). Subpatent infections never produce detectable HRP2.
-* **Staying positive.** While a person remains in any infected state (D, A, U or Tr) they stay HRP2 positive with no decay - they are still parasitaemic, so there is no reason for HRP2 to clear yet. Reinfection while already HRP2 positive has no additional effect.
-* **Clearing.** Once a person's infection actually resolves (i.e. they reach state S), a constant per-timestep hazard of `1/hrp2_scale` is applied - the same exponential/memoryless convention used to clear infections elsewhere in the model (e.g. the `dd`/`da`/`du`/`dt` duration parameters). `hrp2_scale` is therefore the mean number of timesteps between an infection clearing and HRP2 becoming undetectable, and the same value is used for everyone, whether or not the resolved infection was treated.
+* **Becoming positive.** Every new clinical infection (whether or not it goes on to be treated) and every new asymptomatic (patent) infection is marked HRP2 positive immediately, whether or not it is detectable by light microscopy (LM). Reinfection of someone with leftover HRP2 keeps them positive.
+* **Staying positive.** People in D or Tr stay HRP2 positive. People in A stay (or are switched back) HRP2 positive on days their infection is LM-detectable, i.e. while antigen is still being produced. LM detectability uses one uniform draw per asymptomatic infection, compared each day with the probability of LM detection given age and detection immunity (for *P. vivax*, asymptomatic infections are always assumed LM-detectable).
+* **Clearing.** Once a person is not LM-detectable (in A below the LM threshold, in U, or in S after recovery or treatment), a constant per-timestep hazard of `1/hrp2_scale` is applied - the same exponential/memoryless convention used to clear infections elsewhere in the model (e.g. the `dd`/`da`/`du`/`dt` duration parameters). `hrp2_scale` is therefore the mean number of timesteps between an infection becoming LM-negative and HRP2 becoming undetectable, and the same value is used for everyone.
 
-Because clearance is keyed off the current disease state, this works identically regardless of whether recovery happened naturally, via clinical drug treatment, or via mass drug administration/chemoprevention (see [Mass Drug Administration and Chemoprevention](https://mrc-ide.github.io/malariasimulation/articles/MDA.html)).
+Because clearance is keyed off the current disease state and LM detectability, this works identically regardless of whether recovery happened naturally, via clinical drug treatment, or via mass drug administration/chemoprevention (see [Mass Drug Administration and Chemoprevention](https://mrc-ide.github.io/malariasimulation/articles/MDA.html)).
 
-The implied survival curve - the probability that someone is still HRP2 positive $x$ timesteps after their infection cleared - is simply:
+The implied survival curve - the probability that someone is still HRP2 positive $x$ timesteps after their infection became LM-negative - is simply:
 
 $$P(\text{still positive}) = e^{-x/\texttt{hrp2\_scale}}$$
 
@@ -50,7 +50,7 @@ x <- 0:300
 survival <- exp(-x / hrp2_scale)
 
 plot(x, survival, type = "l", col = cols[1], lwd = 2,
-     xlab = "Timesteps since infection cleared (state S)",
+     xlab = "Timesteps since infection became LM-negative",
      ylab = "P(still HRP2 positive)",
      ylim = c(0, 1), xaxs = "i", yaxs = "i")
 grid(lty = 2, col = "grey80", lwd = 0.5)
@@ -60,15 +60,13 @@ grid(lty = 2, col = "grey80", lwd = 0.5)
 
 HRP2 parameters are set using the `set_hrp2_parameters()` convenience function:
 
-* `hrp2_scale`: the mean number of timesteps between an infection clearing (state S) and HRP2 becoming undetectable; default = 20 (placeholder, not yet calibrated).
-* `hrp2_asymptomatic_prob`: the probability that a new asymptomatic infection which is detectable by light microscopy is also HRP2 positive (new clinical infections are always assumed HRP2 positive); default = 1 (placeholder, not yet calibrated).
+* `hrp2_scale`: the mean number of timesteps between an infection becoming LM-negative and HRP2 becoming undetectable; default = 20 (placeholder, not yet calibrated). This is the only HRP2 parameter.
 
 ```{r}
 simparams <- get_parameters(list(human_population = 2000))
 simparams <- set_hrp2_parameters(
   simparams,
-  hrp2_scale = hrp2_scale,
-  hrp2_asymptomatic_prob = 1
+  hrp2_scale = hrp2_scale
 )
 ```
 
@@ -97,8 +95,7 @@ simparams <- set_drugs(simparams, list(AL_params))
 simparams <- set_clinical_treatment(simparams, drug = 1, timesteps = 1, coverages = 0.5)
 simparams <- set_hrp2_parameters(
   simparams,
-  hrp2_scale = hrp2_scale,
-  hrp2_asymptomatic_prob = 1
+  hrp2_scale = hrp2_scale
 )
 simparams <- set_epi_outputs(
   simparams,

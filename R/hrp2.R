@@ -1,30 +1,24 @@
 #' @title Parameterise HRP2 antigen persistence
 #' @description
-#' Sets the mean duration of HRP2 positivity once an infection becomes
-#' subpatent (A -> U) or clears (Tr -> S) (an exponential/constant-hazard
-#' clearance process, matching how infections are cleared elsewhere in the
-#' model - e.g. dd/da/du/dt, see \code{\link{get_parameters}}), and the
-#' probability that an asymptomatic infection which is detectable by light
-#' microscopy is also HRP2 positive. See \code{\link{get_parameters}} for
-#' details and current (placeholder) defaults.
+#' Sets the mean duration of HRP2 positivity once an infection stops being
+#' detectable by light microscopy (in A below the LM threshold, A -> U, or
+#' Tr -> S) (an exponential/constant-hazard clearance process, matching how
+#' infections are cleared elsewhere in the model - e.g. dd/da/du/dt, see
+#' \code{\link{get_parameters}}). Every new clinical or asymptomatic
+#' infection is HRP2 positive, so hrp2_scale is the only HRP2 parameter. See
+#' \code{\link{get_parameters}} for details and the current (placeholder)
+#' default.
 #' @param parameters model parameters
 #' @param hrp2_scale mean duration of HRP2 positivity after an infection
-#' becomes subpatent (A -> U) or clears (Tr -> S), in timesteps (the same rate
+#' stops being detectable by light microscopy, in timesteps (the same rate
 #' is used for everyone); default = NULL (leave unchanged)
-#' @param hrp2_asymptomatic_prob probability that an asymptomatic (A) infection which
-#' is currently detectable by light microscopy is also HRP2 positive, applied
-#' each timestep; default = NULL (leave unchanged)
 #' @export
 set_hrp2_parameters <- function(
     parameters,
-    hrp2_scale = NULL,
-    hrp2_asymptomatic_prob = NULL
+    hrp2_scale = NULL
 ) {
   if (!is.null(hrp2_scale)) {
     parameters$hrp2_scale <- hrp2_scale
-  }
-  if (!is.null(hrp2_asymptomatic_prob)) {
-    parameters$hrp2_asymptomatic_prob <- hrp2_asymptomatic_prob
   }
   parameters
 }
@@ -33,19 +27,17 @@ set_hrp2_parameters <- function(
 #' @description
 #' Renders the number of new clinical infections this timestep, split into
 #' treated and untreated, and marks new clinical infections as HRP2
-#' positive. New asymptomatic (patent, non-clinical) infections (to_A) are
-#' also marked HRP2 positive, but only with probability
-#' `hrp2_asymptomatic_prob` * P(this asymptomatic infection is detectable by
-#' light microscopy) - i.e. HRP2 is assumed to catch a subset of the
-#' asymptomatic infections that light microscopy catches, not all of them.
-#' Subpatent infections do not produce detectable HRP2 and are excluded.
-#' Only to_D/treated are counted towards n_treated_infections/
-#' n_untreated_infections: to_A never contributes to those counts, only to
-#' HRP2 positivity.
+#' positive (hrp2_origin = 1). Every new asymptomatic (patent, non-clinical)
+#' infection (to_A) is also marked HRP2 positive (hrp2_origin = 2), whether
+#' or not it is detectable by light microscopy (LM). Each to_A individual
+#' also gets a new LM detectability draw (detect_u), used for LM detection
+#' and for the daily HRP2 production check in A. Only to_D/treated are
+#' counted towards n_treated_infections/n_untreated_infections: to_A never
+#' contributes to those counts, only to HRP2 positivity.
 #'
-#' After onset, HRP2 in A follows current LM detectability each timestep,
-#' and clears at rate 1/hrp2_scale once the infection reaches U or S - see
-#' create_hrp2_clearance_process().
+#' After onset, HRP2 in A is topped up on days the infection is LM
+#' detectable and otherwise clears at rate 1/hrp2_scale, as it does in U and
+#' S - see create_hrp2_clearance_process().
 #' @param variables a list of all of the model variables
 #' @param renderer model render object
 #' @param parameters model parameters
@@ -85,27 +77,18 @@ update_hrp2_and_render_infections <- function(
     timestep
   )
 
-  # One detectability draw per new asymptomatic infection, shared by HRP2
-  # (here) and LM detection (read back from detect_u when rendering), so the
-  # two tests detect the same asymptomatic infections rather than
-  # independent subsets of them.
-  hrp2_positive_A <- to_A
+  # One LM detectability draw per new asymptomatic infection, read back by
+  # LM detection when rendering and by the daily HRP2 production check in A
+  # (create_hrp2_clearance_process()).
   if (to_A$size() > 0) {
-    hrp2_prob <- hrp2_asymptomatic_probability(
-      get_age(variables$birth$get_values(to_A), timestep),
-      if (parameters$parasite == "falciparum") variables$id$get_values(to_A) else NULL,
-      parameters
-    )
-    u <- stats::runif(to_A$size())
-    variables$detect_u$queue_update(u, to_A)
-    hrp2_positive_A <- bitset_at(to_A, which(u < hrp2_prob))
+    variables$detect_u$queue_update(stats::runif(to_A$size()), to_A)
   }
 
   # hrp2_origin: what set HRP2 most recently, clinical (1) or asymptomatic (2)
   new_hrp2_clinical <- to_D$copy()$or(treated)
-  if (hrp2_positive_A$size() > 0) {
-    variables$hrp2$queue_update(1, hrp2_positive_A)
-    variables$hrp2_origin$queue_update(2, hrp2_positive_A)
+  if (to_A$size() > 0) {
+    variables$hrp2$queue_update(1, to_A)
+    variables$hrp2_origin$queue_update(2, to_A)
   }
   if (new_hrp2_clinical$size() > 0) {
     variables$hrp2$queue_update(1, new_hrp2_clinical)
@@ -117,20 +100,27 @@ update_hrp2_and_render_infections <- function(
 #' @description
 #' Each timestep:
 #' \enumerate{
-#'   \item Individuals in A (asymptomatic, patent): HRP2 status follows
-#'   current light-microscopy (LM) detectability. An individual in A is HRP2
-#'   positive if detect_u < hrp2_asymptomatic_prob * P(LM detection | current
-#'   age and detection immunity), and negative otherwise. detect_u is the
-#'   same draw used for LM detection, so in A the two tests detect the same
-#'   individuals each day. This applies whatever set HRP2 (clinical or
-#'   asymptomatic infection), and HRP2-positive individuals in A are recorded
-#'   as asymptomatic origin (hrp2_origin = 2).
-#'   \item Individuals in U (subpatent) or S (cleared) who are HRP2 positive
-#'   clear HRP2 with a constant per-timestep hazard of 1/hrp2_scale, the
-#'   same exponential/memoryless convention used for clearing infections
+#'   \item Individuals in A (asymptomatic, patent) who are currently
+#'   detectable by light microscopy (LM), detect_u < P(LM detection | current
+#'   age and detection immunity), are set HRP2 positive (antigen is still
+#'   being produced). detect_u is the same draw used for LM detection, so
+#'   every LM-detectable individual in A is HRP2 positive. This applies
+#'   whatever set HRP2 (clinical or asymptomatic infection), and these
+#'   individuals are recorded as asymptomatic origin (hrp2_origin = 2).
+#'   Individuals in A who are not LM detectable are not changed directly:
+#'   every new A infection starts HRP2 positive, and HRP2 is never reset to
+#'   0 in A, only cleared (see below).
+#'   \item HRP2-positive individuals who are not LM detectable (in A below the
+#'   detection threshold, in U (subpatent) or in S (cleared)) clear HRP2 with
+#'   a constant per-timestep hazard of 1/hrp2_scale, the same
+#'   exponential/memoryless convention used for clearing infections
 #'   elsewhere in the model (e.g. progression_rates = 1/dd, 1/da, 1/du, 1/dt).
-#'   Clearance therefore starts when an infection moves from A to U, or from
-#'   Tr to S.
+#'   Clearance therefore starts when an infection becomes LM negative: while
+#'   still in A, on moving from A to U if LM positive until then, or on
+#'   moving from Tr to S. An individual in A whose HRP2 has cleared and who
+#'   becomes LM detectable again is switched back on (production restarts).
+#'   Clearance is drawn on start-of-timestep values, so nobody is switched on
+#'   and cleared on the same timestep.
 #'   \item Individuals in D or Tr (clinical) stay HRP2 positive.
 #' }
 #' This process runs before the infection outcome process, so HRP2 set by a
@@ -142,28 +132,28 @@ create_hrp2_clearance_process <- function(variables, parameters) {
   function(timestep) {
     asym <- variables$state$get_index_of('A')
     if (asym$size() > 0) {
-      p_detect <- hrp2_asymptomatic_probability(
+      p_detect <- lm_detection_probability(
         get_age(variables$birth$get_values(asym), timestep),
         if (parameters$parasite == "falciparum") variables$id$get_values(asym) else NULL,
         parameters
       )
       detected <- variables$detect_u$get_values(asym) < p_detect
       on <- bitset_at(asym, which(detected))
-      off <- bitset_at(asym, which(!detected))
+      lm_negative_A <- bitset_at(asym, which(!detected))
       if (on$size() > 0) {
         variables$hrp2$queue_update(1, on)
         variables$hrp2_origin$queue_update(2, on)
       }
-      if (off$size() > 0) {
-        variables$hrp2$queue_update(0, off)
-      }
+    } else {
+      lm_negative_A <- asym
     }
 
     positive <- variables$hrp2$get_index_of(1)
     if (positive$size() == 0) {
       return()
     }
-    clearing <- variables$state$get_index_of(c('S', 'U'))$and(positive)
+    # decay starts once LM negative: A below the LM threshold, U, or S
+    clearing <- variables$state$get_index_of(c('S', 'U'))$or(lm_negative_A)$and(positive)
     if (clearing$size() == 0) {
       return()
     }
@@ -213,21 +203,19 @@ create_hrp2_age_renderer_process <- function(variables, parameters, renderer) {
   }
 }
 
-#' @title Probability that an asymptomatic infection is HRP2 positive
+#' @title Probability that an asymptomatic infection is detectable by light microscopy
 #' @description
-#' P(HRP2 positive) = hrp2_asymptomatic_prob * P(this infection is
-#' detectable by light microscopy). For p.f, LM detectability depends on age
-#' and detection immunity (id); for p.v, asymptomatic infections are always
-#' assumed LM-detectable (see create_prevalence_renderer()).
+#' Used for the daily HRP2 production check in A. For p.f, LM detectability
+#' depends on age and detection immunity (id); for p.v, asymptomatic
+#' infections are always assumed LM-detectable (see
+#' create_prevalence_renderer()).
 #' @param age age of each individual, in timesteps
 #' @param id detection immunity of each individual (falciparum only; NULL for vivax)
 #' @param parameters model parameters
 #' @noRd
-hrp2_asymptomatic_probability <- function(age, id, parameters) {
+lm_detection_probability <- function(age, id, parameters) {
   if (parameters$parasite == "falciparum") {
-    lm_detection_prob <- probability_of_detection(age, id, parameters)
-  } else {
-    lm_detection_prob <- rep(1, length(age))
+    return(probability_of_detection(age, id, parameters))
   }
-  lm_detection_prob * parameters$hrp2_asymptomatic_prob
+  rep(1, length(age))
 }

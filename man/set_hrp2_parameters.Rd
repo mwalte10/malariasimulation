@@ -4,29 +4,22 @@
 \alias{set_hrp2_parameters}
 \title{Parameterise HRP2 antigen persistence}
 \usage{
-set_hrp2_parameters(
-  parameters,
-  hrp2_scale = NULL,
-  hrp2_asymptomatic_prob = NULL
-)
+set_hrp2_parameters(parameters, hrp2_scale = NULL)
 }
 \arguments{
 \item{parameters}{model parameters}
 
 \item{hrp2_scale}{mean duration of HRP2 positivity after an infection
-becomes subpatent (A -> U) or clears (Tr -> S), in timesteps (the same rate
+stops being detectable by light microscopy, in timesteps (the same rate
 is used for everyone); default = NULL (leave unchanged)}
-
-\item{hrp2_asymptomatic_prob}{probability that an asymptomatic (A) infection which
-is currently detectable by light microscopy is also HRP2 positive, applied
-each timestep; default = NULL (leave unchanged)}
 }
 \description{
-Sets the mean duration of HRP2 positivity once an infection becomes
-subpatent (A -> U) or clears (Tr -> S) (an exponential/constant-hazard
-clearance process, matching how infections are cleared elsewhere in the
-model - e.g. dd/da/du/dt, see \code{\link{get_parameters}}), and the
-probability that an asymptomatic infection which is detectable by light
-microscopy is also HRP2 positive. See \code{\link{get_parameters}} for
-details and current (placeholder) defaults.
+Sets the mean duration of HRP2 positivity once an infection stops being
+detectable by light microscopy (in A below the LM threshold, A -> U, or
+Tr -> S) (an exponential/constant-hazard clearance process, matching how
+infections are cleared elsewhere in the model - e.g. dd/da/du/dt, see
+\code{\link{get_parameters}}). Every new clinical or asymptomatic
+infection is HRP2 positive, so hrp2_scale is the only HRP2 parameter. See
+\code{\link{get_parameters}} for details and the current (placeholder)
+default.
 }

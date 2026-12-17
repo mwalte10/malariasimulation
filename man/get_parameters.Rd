@@ -332,19 +332,15 @@ HRP2 antigen persistence:
 please set HRP2 parameters with the convenience function
 \code{\link{set_hrp2_parameters}}
 \itemize{
-\item hrp2_scale - mean duration of HRP2 positivity once an infection becomes
-subpatent (A -> U) or clears (Tr -> S), in timesteps. Individuals in D/Tr
-stay HRP2 positive; in A, HRP2 follows current light-microscopy
-detectability (see hrp2_asymptomatic_prob); in U or S, HRP2 clears via a
-constant per-timestep hazard of 1/hrp2_scale, the same
-exponential/memoryless convention used for clearing infections elsewhere
-in the model (e.g. dd/da/du/dt); default = 20 (placeholder, not yet
-calibrated)
-\item hrp2_asymptomatic_prob - probability that an individual in A who is
-currently detectable by light microscopy is also HRP2 positive, applied
-each timestep with the same draw as LM detection (clinical infections are
-always assumed HRP2 positive); default = 1 (placeholder, not yet
-calibrated)
+\item hrp2_scale - mean duration of HRP2 positivity once an infection stops
+being detectable by light microscopy (LM), in timesteps. Individuals in
+D/Tr stay HRP2 positive; every new asymptomatic infection (A) starts HRP2
+positive, and individuals in A who are LM detectable are kept HRP2
+positive; HRP2-positive individuals who are LM negative (in A below the
+LM threshold, in U, or in S) clear HRP2 via a constant per-timestep
+hazard of 1/hrp2_scale, the same exponential/memoryless convention used
+for clearing infections elsewhere in the model (e.g. dd/da/du/dt);
+default = 20 (placeholder, not yet calibrated)
 }
 
 Age structured mean immunity (/hyponozoite) rendering:
