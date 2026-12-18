@@ -301,7 +301,9 @@
 #' infection and HRP2-positive count outputs; default = turned off
 #' * hrp2_rendering_max_ages - the corresponding max ages; default = turned off
 #'
-#' HRP2 antigen persistence:
+#' HRP2 antigen persistence (P. falciparum only: HRP2 is a falciparum
+#' antigen and HRP2-detecting RDTs are not used for P. vivax, so the HRP2
+#' processes and outputs are only added for a falciparum parameter set):
 #' please set HRP2 parameters with the convenience function
 #' \code{\link{set_hrp2_parameters}}
 #'
@@ -309,7 +311,8 @@
 #' being detectable by light microscopy (LM), in timesteps. Individuals in
 #' D/Tr stay HRP2 positive; every new asymptomatic infection (A) starts HRP2
 #' positive, and individuals in A who are LM detectable are kept HRP2
-#' positive; HRP2-positive individuals who are LM negative (in A below the
+#' positive, because HRP2 is assumed to be present whenever parasite density
+#' is above the limit of LM detection; HRP2-positive individuals who are LM negative (in A below the
 #' LM threshold, in U, or in S) clear HRP2 via a constant per-timestep
 #' hazard of 1/hrp2_scale, the same exponential/memoryless convention used
 #' for clearing infections elsewhere in the model (e.g. dd/da/du/dt);

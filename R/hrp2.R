@@ -8,6 +8,17 @@
 #' infection is HRP2 positive, so hrp2_scale is the only HRP2 parameter. See
 #' \code{\link{get_parameters}} for details and the current (placeholder)
 #' default.
+#'
+#' HRP2 is a P. falciparum antigen and HRP2-detecting RDTs are not used for
+#' P. vivax, so this function only accepts a falciparum parameter set and the
+#' HRP2 processes and outputs are only added for falciparum (see
+#' \code{\link{run_simulation}}).
+#'
+#' There is no longer an hrp2_asymptomatic_prob parameter. It scaled the
+#' probability that an asymptomatic infection was HRP2 positive, which is no
+#' longer needed: HRP2 is assumed to be present whenever parasite density is
+#' above the limit of LM detection, and to start declining once the
+#' asymptomatic infection is no longer LM detectable.
 #' @param parameters model parameters
 #' @param hrp2_scale mean duration of HRP2 positivity after an infection
 #' stops being detectable by light microscopy, in timesteps (the same rate
@@ -17,6 +28,9 @@ set_hrp2_parameters <- function(
     parameters,
     hrp2_scale = NULL
 ) {
+  if (parameters$parasite != "falciparum") {
+    stop("HRP2 is a P. falciparum antigen: set_hrp2_parameters() requires a falciparum parameter set")
+  }
   if (!is.null(hrp2_scale)) {
     parameters$hrp2_scale <- hrp2_scale
   }
@@ -35,9 +49,11 @@ set_hrp2_parameters <- function(
 #' counted towards n_treated_infections/n_untreated_infections: to_A never
 #' contributes to those counts, only to HRP2 positivity.
 #'
-#' After onset, HRP2 in A is topped up on days the infection is LM
-#' detectable and otherwise clears at rate 1/hrp2_scale, as it does in U and
-#' S - see create_hrp2_clearance_process().
+#' After onset, HRP2 is assumed to be present whenever parasite density is
+#' above the limit of LM detection, so an individual in A is held HRP2
+#' positive on days the infection is LM detectable and otherwise clears at
+#' rate 1/hrp2_scale, as in U and S - see
+#' create_hrp2_clearance_process().
 #' @param variables a list of all of the model variables
 #' @param renderer model render object
 #' @param parameters model parameters
@@ -77,8 +93,15 @@ update_hrp2_and_render_infections <- function(
     timestep
   )
 
+  # HRP2 is a p.f antigen, so nothing below runs for a vivax parameter set.
+  # The new-infection counts rendered above are not HRP2 specific and are
+  # still rendered for both parasites.
+  if (parameters$parasite != "falciparum") {
+    return(invisible())
+  }
+
   # One LM detectability draw per new asymptomatic infection, read back by
-  # LM detection when rendering and by the daily HRP2 production check in A
+  # LM detection when rendering and by the daily HRP2 check in A
   # (create_hrp2_clearance_process()).
   if (to_A$size() > 0) {
     variables$detect_u$queue_update(stats::runif(to_A$size()), to_A)
@@ -102,8 +125,9 @@ update_hrp2_and_render_infections <- function(
 #' \enumerate{
 #'   \item Individuals in A (asymptomatic, patent) who are currently
 #'   detectable by light microscopy (LM), detect_u < P(LM detection | current
-#'   age and detection immunity), are set HRP2 positive (antigen is still
-#'   being produced). detect_u is the same draw used for LM detection, so
+#'   age and detection immunity), are set HRP2 positive: HRP2 is assumed to
+#'   be present whenever parasite density is above the limit of LM
+#'   detection. detect_u is the same draw used for LM detection, so
 #'   every LM-detectable individual in A is HRP2 positive. This applies
 #'   whatever set HRP2 (clinical or asymptomatic infection), and these
 #'   individuals are recorded as asymptomatic origin (hrp2_origin = 2).
@@ -118,7 +142,8 @@ update_hrp2_and_render_infections <- function(
 #'   Clearance therefore starts when an infection becomes LM negative: while
 #'   still in A, on moving from A to U if LM positive until then, or on
 #'   moving from Tr to S. An individual in A whose HRP2 has cleared and who
-#'   becomes LM detectable again is switched back on (production restarts).
+#'   becomes LM detectable again is switched back on, because density is
+#'   again above the limit of LM detection.
 #'   Clearance is drawn on start-of-timestep values, so nobody is switched on
 #'   and cleared on the same timestep.
 #'   \item Individuals in D or Tr (clinical) stay HRP2 positive.
@@ -134,7 +159,7 @@ create_hrp2_clearance_process <- function(variables, parameters) {
     if (asym$size() > 0) {
       p_detect <- lm_detection_probability(
         get_age(variables$birth$get_values(asym), timestep),
-        if (parameters$parasite == "falciparum") variables$id$get_values(asym) else NULL,
+        variables$id$get_values(asym),
         parameters
       )
       detected <- variables$detect_u$get_values(asym) < p_detect
@@ -205,17 +230,12 @@ create_hrp2_age_renderer_process <- function(variables, parameters, renderer) {
 
 #' @title Probability that an asymptomatic infection is detectable by light microscopy
 #' @description
-#' Used for the daily HRP2 production check in A. For p.f, LM detectability
-#' depends on age and detection immunity (id); for p.v, asymptomatic
-#' infections are always assumed LM-detectable (see
-#' create_prevalence_renderer()).
+#' Used for the daily HRP2 check in A, which runs for falciparum only, so
+#' LM detectability always depends on age and detection immunity (id).
 #' @param age age of each individual, in timesteps
-#' @param id detection immunity of each individual (falciparum only; NULL for vivax)
+#' @param id detection immunity of each individual
 #' @param parameters model parameters
 #' @noRd
 lm_detection_probability <- function(age, id, parameters) {
-  if (parameters$parasite == "falciparum") {
-    return(probability_of_detection(age, id, parameters))
-  }
-  rep(1, length(age))
+  probability_of_detection(age, id, parameters)
 }

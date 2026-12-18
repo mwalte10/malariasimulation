@@ -25,7 +25,7 @@ cols  <- c("#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2", "#D55E00", "#C
 
 This vignette describes how `malariasimulation` models the persistence of the histidine-rich protein 2 (HRP2) antigen, and how to configure and interpret it.
 
-HRP2-based rapid diagnostic tests (RDTs) are widely used to detect malaria, but HRP2 antigen can remain detectable in the blood for some time after a *P. falciparum* infection has actually cleared. This means HRP2-based prevalence estimates can overestimate the burden of current infection relative to methods that detect parasites directly, such as light microscopy (LM) or PCR. `malariasimulation` includes a simple model of this persistence so that simulated HRP2 prevalence can be compared directly with LM/PCR-based outputs, and with field data collected via RDTs.
+HRP2-based rapid diagnostic tests (RDTs) are widely used to detect malaria, but HRP2 antigen can remain detectable in the blood for some time after a *P. falciparum* infection has actually cleared. This means HRP2-based prevalence estimates can overestimate the burden of current infection relative to methods that detect parasites directly, such as light microscopy (LM) or PCR. `malariasimulation` includes a simple model of this persistence so that simulated HRP2 prevalence can be compared directly with LM/PCR-based outputs, and with field data collected via RDTs. HRP2 is a *P. falciparum* antigen and HRP2-detecting RDTs are not used for *P. vivax*, so the HRP2 processes and outputs are only added for a falciparum parameter set and `set_hrp2_parameters()` rejects a vivax one.
 
 *Note: HRP2 persistence is currently a placeholder feature - the default parameter values below are not yet calibrated against field data.*
 
@@ -34,7 +34,7 @@ HRP2-based rapid diagnostic tests (RDTs) are widely used to detect malaria, but 
 HRP2 positivity is tracked with a single binary state per person: are they currently HRP2 positive, or not? It responds to whether a person is *currently* infected:
 
 * **Becoming positive.** Every new clinical infection (whether or not it goes on to be treated) and every new asymptomatic (patent) infection is marked HRP2 positive immediately, whether or not it is detectable by light microscopy (LM). Reinfection of someone with leftover HRP2 keeps them positive.
-* **Staying positive.** People in D or Tr stay HRP2 positive. People in A stay (or are switched back) HRP2 positive on days their infection is LM-detectable, i.e. while antigen is still being produced. LM detectability uses one uniform draw per asymptomatic infection, compared each day with the probability of LM detection given age and detection immunity (for *P. vivax*, asymptomatic infections are always assumed LM-detectable).
+* **Staying positive.** People in D or Tr stay HRP2 positive. People in A stay (or are switched back) HRP2 positive on days their infection is LM-detectable: HRP2 is assumed to be present whenever parasite density is above the limit of LM detection. LM detectability uses one uniform draw per asymptomatic infection, compared each day with the probability of LM detection given age and detection immunity.
 * **Clearing.** Once a person is not LM-detectable (in A below the LM threshold, in U, or in S after recovery or treatment), a constant per-timestep hazard of `1/hrp2_scale` is applied - the same exponential/memoryless convention used to clear infections elsewhere in the model (e.g. the `dd`/`da`/`du`/`dt` duration parameters). `hrp2_scale` is therefore the mean number of timesteps between an infection becoming LM-negative and HRP2 becoming undetectable, and the same value is used for everyone.
 
 Because clearance is keyed off the current disease state and LM detectability, this works identically regardless of whether recovery happened naturally, via clinical drug treatment, or via mass drug administration/chemoprevention (see [Mass Drug Administration and Chemoprevention](https://mrc-ide.github.io/malariasimulation/articles/MDA.html)).
@@ -60,7 +60,7 @@ grid(lty = 2, col = "grey80", lwd = 0.5)
 
 HRP2 parameters are set using the `set_hrp2_parameters()` convenience function:
 
-* `hrp2_scale`: the mean number of timesteps between an infection becoming LM-negative and HRP2 becoming undetectable; default = 20 (placeholder, not yet calibrated). This is the only HRP2 parameter.
+* `hrp2_scale`: the mean number of timesteps between an infection becoming LM-negative and HRP2 becoming undetectable; default = 20 (placeholder, not yet calibrated). This is the only HRP2 parameter. An earlier version also had `hrp2_asymptomatic_prob`, which scaled the probability that an asymptomatic infection was HRP2 positive; it has been removed, because HRP2 is now assumed to be present whenever parasite density is above the limit of LM detection and to start declining once the asymptomatic infection is no longer LM detectable.
 
 ```{r}
 simparams <- get_parameters(list(human_population = 2000))

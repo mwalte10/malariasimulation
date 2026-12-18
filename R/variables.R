@@ -301,7 +301,7 @@ create_variables <- function(parameters) {
   # Detectability draw u ~ U(0, 1), redrawn at each new asymptomatic
   # infection. The infection is LM-detectable at time t if
   # u < probability_of_detection(t). The same draw decides the daily HRP2
-  # production check in A (R/hrp2.R), so HRP2 is topped up on exactly the
+  # check in A (R/hrp2.R), so HRP2 is held positive on exactly the
   # days the infection is LM-detectable.
   detect_u <- individual::DoubleVariable$new(stats::runif(size))
 

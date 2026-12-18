@@ -36,7 +36,7 @@ the whole population)
 \item n_untreated_infections: number of humans with a new clinical infection this timestep who are not successfully treated (-> D)
 \item \verb{n_treated_infections_\{lower\}_\{upper\}} (or \verb{n_untreated_infections_\{lower\}_\{upper\}}): as above, for humans in that age range.
 Age ranges are set with \code{hrp2_rendering_min_ages} and \code{hrp2_rendering_max_ages}.
-\item n_hrp2_positive: number of humans currently HRP2 antigen positive. Every new clinical
+\item n_hrp2_positive (P. falciparum only): number of humans currently HRP2 antigen positive. Every new clinical
 or asymptomatic (patent) infection is HRP2 positive; HRP2 stays positive in D/Tr and on
 days an infection in A is light-microscopy detectable, and otherwise clears at rate
 1/hrp2_scale (in A below the LM threshold, in U and in S). See set_hrp2_parameters

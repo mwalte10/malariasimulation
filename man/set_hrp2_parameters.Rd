@@ -22,4 +22,15 @@ infections are cleared elsewhere in the model - e.g. dd/da/du/dt, see
 infection is HRP2 positive, so hrp2_scale is the only HRP2 parameter. See
 \code{\link{get_parameters}} for details and the current (placeholder)
 default.
+
+HRP2 is a P. falciparum antigen and HRP2-detecting RDTs are not used for
+P. vivax, so this function only accepts a falciparum parameter set and the
+HRP2 processes and outputs are only added for falciparum (see
+\code{\link{run_simulation}}).
+
+There is no longer an hrp2_asymptomatic_prob parameter. It scaled the
+probability that an asymptomatic infection was HRP2 positive, which is no
+longer needed: HRP2 is assumed to be present whenever parasite density is
+above the limit of LM detection, and to start declining once the
+asymptomatic infection is no longer LM detectable.
 }

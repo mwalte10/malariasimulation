@@ -93,10 +93,14 @@ create_processes <- function(
   # ====
   # HRP2
   # ====
-  processes <- c(
-    processes,
-    hrp2_clearance_process = create_hrp2_clearance_process(variables, parameters)
-  )
+  # HRP2 is a p.f antigen and HRP2-detecting RDTs are not used for p.v, so
+  # the HRP2 processes are only added to a falciparum parameter set.
+  if (parameters$parasite == "falciparum") {
+    processes <- c(
+      processes,
+      hrp2_clearance_process = create_hrp2_clearance_process(variables, parameters)
+    )
+  }
 
   # =====================================================
   # Competing Hazard Outcomes (infections and disease progression)
@@ -269,15 +273,6 @@ create_processes <- function(
       parameters,
       renderer
     ),
-    hrp2_renderer = create_hrp2_renderer_process(
-      renderer,
-      variables
-    ),
-    hrp2_age_renderer = create_hrp2_age_renderer_process(
-      variables,
-      parameters,
-      renderer
-    ),
     age_group_renderer = create_age_group_renderer(
       variables$birth,
       parameters,
@@ -296,6 +291,22 @@ create_processes <- function(
       parameters
     )
   )
+
+  # HRP2 outputs are p.f only (see above)
+  if (parameters$parasite == "falciparum") {
+    processes <- c(
+      processes,
+      hrp2_renderer = create_hrp2_renderer_process(
+        renderer,
+        variables
+      ),
+      hrp2_age_renderer = create_hrp2_age_renderer_process(
+        variables,
+        parameters,
+        renderer
+      )
+    )
+  }
 
   if (parameters$individual_mosquitoes) {
     processes <- c(

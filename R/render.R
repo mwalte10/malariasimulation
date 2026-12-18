@@ -278,7 +278,11 @@ populate_incidence_rendering_columns <- function(renderer, parameters){
   renderer$set_default('n_bitten', 0)
   renderer$set_default('n_infections', 0)
   renderer$set_default('n_untreated_infections', 0)
-  renderer$set_default('n_hrp2_positive', 0)
+
+  # hrp2 is a p.f antigen, so its columns are only rendered for falciparum
+  if (parameters$parasite == "falciparum") {
+    renderer$set_default('n_hrp2_positive', 0)
+  }
 
   # treatment associated only renders when drugs are used
   if(sum(unlist(parameters$clinical_treatment_coverages))>0){
@@ -294,7 +298,9 @@ populate_incidence_rendering_columns <- function(renderer, parameters){
       lower <- parameters$hrp2_rendering_min_ages[i]
       upper <- parameters$hrp2_rendering_max_ages[i]
       renderer$set_default(paste0('n_untreated_infections_', lower, '_', upper), 0)
-      renderer$set_default(paste0('n_hrp2_positive_', lower, '_', upper), 0)
+      if (parameters$parasite == "falciparum") {
+        renderer$set_default(paste0('n_hrp2_positive_', lower, '_', upper), 0)
+      }
       if(sum(unlist(parameters$clinical_treatment_coverages))>0){
         renderer$set_default(paste0('n_treated_infections_', lower, '_', upper), 0)
       }

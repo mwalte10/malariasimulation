@@ -7,11 +7,11 @@ test_that('set_hrp2_parameters overrides only the supplied values', {
   expect_equal(unchanged$hrp2_scale, parameters$hrp2_scale)
 })
 
-test_that('hrp2_asymptomatic_prob has been removed', {
-  parameters <- get_parameters()
-  expect_false('hrp2_asymptomatic_prob' %in% names(parameters))
-  expect_error(set_hrp2_parameters(parameters, hrp2_asymptomatic_prob = 0.5), 'unused argument')
-})
+# There is no longer an hrp2_asymptomatic_prob parameter, and no test for its
+# absence: HRP2 is assumed to be present whenever parasite density is above
+# the limit of LM detection, and to start declining once the asymptomatic
+# infection is no longer LM detectable, so there is nothing left for a
+# separate asymptomatic probability to scale.
 
 test_that('update_hrp2_and_render_infections renders counts and marks new infections hrp2 positive', {
   timestep <- 10
@@ -154,9 +154,48 @@ test_that('lm_detection_probability matches probability_of_detection exactly (fa
                probability_of_detection(c(100, 2000), c(0, 5), parameters))
 })
 
-test_that('lm_detection_probability assumes vivax asymptomatic infections are always lm-detectable', {
-  parameters <- get_parameters(parasite = "vivax")
-  expect_equal(lm_detection_probability(c(100, 200), NULL, parameters), c(1, 1))
+test_that('hrp2 is falciparum only: set_hrp2_parameters rejects a vivax parameter set', {
+  expect_error(
+    set_hrp2_parameters(get_parameters(parasite = "vivax"), hrp2_scale = 40),
+    "falciparum"
+  )
+  expect_silent(set_hrp2_parameters(get_parameters(), hrp2_scale = 40))
+})
+
+test_that('hrp2 is falciparum only: no hrp2 processes or outputs for a vivax parameter set', {
+  pf <- get_parameters(list(human_population = 20))
+  pf <- set_equilibrium(pf, init_EIR = 5)
+  pv <- get_parameters(parasite = "vivax", overrides = list(human_population = 20))
+  pv <- set_equilibrium(pv, init_EIR = 5)
+
+  expect_true('n_hrp2_positive' %in% names(run_simulation(5, pf)))
+  expect_false('n_hrp2_positive' %in% names(run_simulation(5, pv)))
+})
+
+test_that('update_hrp2_and_render_infections leaves hrp2 alone for a vivax parameter set', {
+  population <- 3
+  parameters <- get_parameters(parasite = "vivax", overrides = list(human_population = population))
+  renderer <- individual::Render$new(timesteps = 5)
+  variables <- list(
+    birth = individual::IntegerVariable$new(rep(-20 * 365, population)),
+    hrp2 = mock_integer(rep(0, population)),
+    hrp2_origin = mock_integer(rep(0, population)),
+    detect_u = mock_double(rep(0.5, population))
+  )
+
+  update_hrp2_and_render_infections(
+    variables, renderer, parameters, timestep = 1,
+    to_D = individual::Bitset$new(population)$insert(1),
+    treated = individual::Bitset$new(population)$insert(2),
+    to_A = individual::Bitset$new(population)$insert(3)
+  )
+
+  # the new-infection counts are not hrp2 specific, so they are still rendered
+  expect_equal(renderer$to_dataframe()$n_untreated_infections[[1]], 1)
+  expect_equal(renderer$to_dataframe()$n_treated_infections[[1]], 1)
+  mockery::expect_called(variables$hrp2$queue_update_mock(), 0)
+  mockery::expect_called(variables$hrp2_origin$queue_update_mock(), 0)
+  mockery::expect_called(variables$detect_u$queue_update_mock(), 0)
 })
 
 test_that('update_hrp2_and_render_infections marks every new asymptomatic infection hrp2 positive, LM-detectable or not', {
@@ -273,7 +312,7 @@ test_that('create_hrp2_clearance_process clears hrp2-positive individuals in S o
   mockery::expect_called(variables$hrp2_origin$queue_update_mock(), 0)
 })
 
-test_that('create_hrp2_clearance_process tops up hrp2 in A when LM detectable and clears it otherwise', {
+test_that('create_hrp2_clearance_process holds hrp2 in A when LM detectable and clears it otherwise', {
   timestep <- 30
   population <- 5
   parameters <- get_parameters(list(human_population = population))
@@ -349,9 +388,15 @@ test_that('create_hrp2_clearance_process does nothing when hrp2-positive individ
   mockery::expect_called(variables$hrp2$queue_update_mock(), 0)
 })
 
-# Multi-timestep checks on real variables: everyone in A, LM detectability
-# controlled through detect_u (1 = never LM detectable, 0 = always), no
-# transmission or state changes.
+# Multi-timestep checks on real variables: everyone in A, no transmission and
+# no state changes, so nothing redraws detect_u and each individual keeps the
+# value given here for the whole run. LM detectability is checked every
+# timestep against that fixed draw, so detect_u = 1 means the individual is
+# never LM detectable on any timestep of the run (detect_u < p_detect fails
+# for any p_detect <= 1) and detect_u = 0 means always LM detectable on every
+# timestep (p_detect > 0). Neither refers to a single timestep: in a full
+# simulation a new infection redraws detect_u, and p_detect itself changes
+# with age and detection immunity.
 hrp2_test_population <- function(n, hrp2, detect_u, state = 'A') {
   list(
     hrp2 = individual::IntegerVariable$new(rep_len(hrp2, n)),
@@ -402,7 +447,7 @@ test_that('hrp2 clears in LM-negative A at rate 1/hrp2_scale', {
   expect_lte(share[10], ci[2])
 })
 
-test_that('hrp2 is topped up in A on LM-detectable days, even after clearing', {
+test_that('hrp2 is set in A on LM-detectable days, even after clearing', {
   n <- 10
   parameters <- set_hrp2_parameters(get_parameters(list(human_population = n)), hrp2_scale = 1e-6)
   variables <- run_hrp2_steps(hrp2_test_population(n, 0, 0), parameters, 1)
