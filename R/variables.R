@@ -288,22 +288,25 @@ create_variables <- function(parameters) {
   drug <- individual::IntegerVariable$new(rep(0, size))
   drug_time <- individual::IntegerVariable$new(rep(-1, size))
 
-  # HRP2 antigen persistence: binary flag for whether an individual
-  # currently carries detectable HRP2 antigen (1) or not (0). Set on new
+  # HRP2 antigen persistence (only when switched on with
+  # set_hrp2_parameters()): binary flag for whether an individual currently
+  # carries detectable HRP2 antigen (1) or not (0). Set on new
   # clinical/asymptomatic infections; cleared via a constant hazard
-  # (parameters$hrp2_scale) once the underlying infection has actually
-  # cleared (state == 'S') - see R/hrp2.R
-  hrp2 <- individual::IntegerVariable$new(rep(0, size))
-  # Which kind of infection last set hrp2 = 1: 1 = clinical (D or Tr),
-  # 2 = asymptomatic (A), 0 = never set or reset at death. Lets RDT
-  # sensitivity be applied by origin after simulation (R/hrp2.R).
-  hrp2_origin <- individual::IntegerVariable$new(rep(0, size))
-  # Detectability draw u ~ U(0, 1), redrawn at each new asymptomatic
-  # infection. The infection is LM-detectable at time t if
-  # u < probability_of_detection(t). The same draw decides the daily HRP2
-  # check in A (R/hrp2.R), so HRP2 is held positive on exactly the
-  # days the infection is LM-detectable.
-  detect_u <- individual::DoubleVariable$new(stats::runif(size))
+  # (parameters$hrp2_scale) once the infection is no longer LM detectable -
+  # see R/hrp2.R
+  if (isTRUE(parameters$hrp2)) {
+    hrp2 <- individual::IntegerVariable$new(rep(0, size))
+    # Which kind of infection last set hrp2 = 1: 1 = clinical (D or Tr),
+    # 2 = asymptomatic (A), 0 = never set or reset at death. Lets RDT
+    # sensitivity be applied by origin after simulation (R/hrp2.R).
+    hrp2_origin <- individual::IntegerVariable$new(rep(0, size))
+    # Detectability draw u ~ U(0, 1), redrawn at each new asymptomatic
+    # infection. The infection is LM-detectable at time t if
+    # u < probability_of_detection(t). The same draw decides the daily HRP2
+    # check in A (R/hrp2.R), so HRP2 is held positive on exactly the
+    # days the infection is LM-detectable.
+    detect_u <- individual::DoubleVariable$new(stats::runif(size))
+  }
 
   if(parameters$parasite == "vivax"){
     ls_drug <- individual::IntegerVariable$new(rep(0, size))
@@ -332,9 +335,6 @@ create_variables <- function(parameters) {
     progression_rates = progression_rates,
     drug = drug,
     drug_time = drug_time,
-    hrp2 = hrp2,
-    hrp2_origin = hrp2_origin,
-    detect_u = detect_u,
     last_pev_timestep = last_pev_timestep,
     last_eff_pev_timestep = last_eff_pev_timestep,
     pev_profile = pev_profile,
@@ -421,6 +421,16 @@ create_variables <- function(parameters) {
       variables,
       species = species,
       mosquito_state = mosquito_state
+    )
+  }
+
+  # HRP2 state only exists when HRP2 tracking is switched on
+  if (isTRUE(parameters$hrp2)) {
+    variables <- c(
+      variables,
+      hrp2 = hrp2,
+      hrp2_origin = hrp2_origin,
+      detect_u = detect_u
     )
   }
 

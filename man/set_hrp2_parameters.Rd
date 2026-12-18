@@ -23,9 +23,13 @@ infection is HRP2 positive, so hrp2_scale is the only HRP2 parameter. See
 \code{\link{get_parameters}} for details and the current (placeholder)
 default.
 
+Calling this function is what switches HRP2 tracking on: it sets
+parameters$hrp2 to TRUE, and the HRP2 variables, clearance process and
+outputs are only added to a simulation when that is TRUE. A simulation run
+without it carries no HRP2 state and renders no HRP2 columns.
+
 HRP2 is a P. falciparum antigen and HRP2-detecting RDTs are not used for
-P. vivax, so this function only accepts a falciparum parameter set and the
-HRP2 processes and outputs are only added for falciparum (see
+P. vivax, so this function only accepts a falciparum parameter set (see
 \code{\link{run_simulation}}).
 
 There is no longer an hrp2_asymptomatic_prob parameter. It scaled the

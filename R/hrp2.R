@@ -9,9 +9,13 @@
 #' \code{\link{get_parameters}} for details and the current (placeholder)
 #' default.
 #'
+#' Calling this function is what switches HRP2 tracking on: it sets
+#' parameters$hrp2 to TRUE, and the HRP2 variables, clearance process and
+#' outputs are only added to a simulation when that is TRUE. A simulation run
+#' without it carries no HRP2 state and renders no HRP2 columns.
+#'
 #' HRP2 is a P. falciparum antigen and HRP2-detecting RDTs are not used for
-#' P. vivax, so this function only accepts a falciparum parameter set and the
-#' HRP2 processes and outputs are only added for falciparum (see
+#' P. vivax, so this function only accepts a falciparum parameter set (see
 #' \code{\link{run_simulation}}).
 #'
 #' There is no longer an hrp2_asymptomatic_prob parameter. It scaled the
@@ -31,75 +35,45 @@ set_hrp2_parameters <- function(
   if (parameters$parasite != "falciparum") {
     stop("HRP2 is a P. falciparum antigen: set_hrp2_parameters() requires a falciparum parameter set")
   }
+  # calling this function is what switches HRP2 tracking on: the HRP2
+  # variables, clearance process and outputs are only added when it is TRUE
+  parameters$hrp2 <- TRUE
   if (!is.null(hrp2_scale)) {
     parameters$hrp2_scale <- hrp2_scale
   }
   parameters
 }
 
-#' @title Render new clinical infection counts and update HRP2 status
+#' @title Update HRP2 status for new infections
 #' @description
-#' Renders the number of new clinical infections this timestep, split into
-#' treated and untreated, and marks new clinical infections as HRP2
-#' positive (hrp2_origin = 1). Every new asymptomatic (patent, non-clinical)
-#' infection (to_A) is also marked HRP2 positive (hrp2_origin = 2), whether
-#' or not it is detectable by light microscopy (LM). Each to_A individual
-#' also gets a new LM detectability draw (detect_u), used for LM detection
-#' and for the daily HRP2 production check in A. Only to_D/treated are
-#' counted towards n_treated_infections/n_untreated_infections: to_A never
-#' contributes to those counts, only to HRP2 positivity.
+#' Marks new clinical infections as HRP2 positive (hrp2_origin = 1). Every new
+#' asymptomatic (patent, non-clinical) infection (to_A) is also marked HRP2
+#' positive (hrp2_origin = 2), whether or not it is detectable by light
+#' microscopy (LM). Each to_A individual also gets a new LM detectability draw
+#' (detect_u), used for LM detection and for the daily HRP2 check in A.
+#'
+#' Only called when HRP2 tracking is switched on with
+#' \code{\link{set_hrp2_parameters}}. New clinical infection counts are
+#' rendered separately, for every simulation, by
+#' render_new_clinical_infections().
 #'
 #' After onset, HRP2 is assumed to be present whenever parasite density is
 #' above the limit of LM detection, so an individual in A is held HRP2
 #' positive on days the infection is LM detectable and otherwise clears at
-#' rate 1/hrp2_scale, as in U and S - see
-#' create_hrp2_clearance_process().
+#' rate 1/hrp2_scale, as in U and S - see create_hrp2_clearance_process().
 #' @param variables a list of all of the model variables
-#' @param renderer model render object
 #' @param parameters model parameters
-#' @param timestep current timestep
 #' @param to_D bitset of humans newly moving to state D (untreated clinical)
 #' @param treated bitset of humans newly moving to state Tr (treated clinical)
 #' @param to_A bitset of humans newly moving to state A (asymptomatic, patent)
 #' @noRd
-update_hrp2_and_render_infections <- function(
+update_hrp2 <- function(
     variables,
-    renderer,
     parameters,
-    timestep,
     to_D,
     treated,
     to_A
 ) {
-  renderer$render('n_untreated_infections', to_D$size(), timestep)
-  renderer$render('n_treated_infections', treated$size(), timestep)
-
-  incidence_renderer(
-    variables$birth,
-    renderer,
-    to_D,
-    'untreated_infections_',
-    parameters$hrp2_rendering_min_ages,
-    parameters$hrp2_rendering_max_ages,
-    timestep
-  )
-  incidence_renderer(
-    variables$birth,
-    renderer,
-    treated,
-    'treated_infections_',
-    parameters$hrp2_rendering_min_ages,
-    parameters$hrp2_rendering_max_ages,
-    timestep
-  )
-
-  # HRP2 is a p.f antigen, so nothing below runs for a vivax parameter set.
-  # The new-infection counts rendered above are not HRP2 specific and are
-  # still rendered for both parasites.
-  if (parameters$parasite != "falciparum") {
-    return(invisible())
-  }
-
   # One LM detectability draw per new asymptomatic infection, read back by
   # LM detection when rendering and by the daily HRP2 check in A
   # (create_hrp2_clearance_process()).

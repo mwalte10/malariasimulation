@@ -54,7 +54,7 @@ test_that('mortality_process resets humans correctly', {
 
 test_that('mortality_process resets hrp2 for humans who die', {
   timestep <- 2
-  parameters <- get_parameters(list(human_population = 4))
+  parameters <- set_hrp2_parameters(get_parameters(list(human_population = 4)))
   events <- create_events(parameters)
   variables <- create_variables(parameters)
 

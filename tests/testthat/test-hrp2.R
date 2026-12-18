@@ -13,10 +13,10 @@ test_that('set_hrp2_parameters overrides only the supplied values', {
 # infection is no longer LM detectable, so there is nothing left for a
 # separate asymptomatic probability to scale.
 
-test_that('update_hrp2_and_render_infections renders counts and marks new infections hrp2 positive', {
+test_that('update_hrp2 marks new infections hrp2 positive', {
   timestep <- 10
   population <- 6
-  parameters <- get_parameters(list(human_population = population))
+  parameters <- set_hrp2_parameters(get_parameters(list(human_population = population)))
 
   variables <- list(
     birth = individual::IntegerVariable$new(rep(0, population)),
@@ -31,34 +31,9 @@ test_that('update_hrp2_and_render_infections renders counts and marks new infect
   treated <- individual::Bitset$new(population)$insert(c(3))
   to_A <- individual::Bitset$new(population)$insert(c(4))
 
-  mockery::stub(update_hrp2_and_render_infections, 'stats::runif', mockery::mock(0))
+  mockery::stub(update_hrp2, 'stats::runif', mockery::mock(0))
 
-  update_hrp2_and_render_infections(
-    variables,
-    renderer,
-    parameters,
-    timestep,
-    to_D,
-    treated,
-    to_A
-  )
-
-  # asymptomatic infections are marked hrp2 positive but are not counted
-  # towards the treated/untreated infection totals
-  mockery::expect_args(
-    renderer$render_mock(),
-    1,
-    'n_untreated_infections',
-    2,
-    timestep
-  )
-  mockery::expect_args(
-    renderer$render_mock(),
-    2,
-    'n_treated_infections',
-    1,
-    timestep
-  )
+  update_hrp2(variables, parameters, to_D, treated, to_A)
 
   # the detection draw is stored for the asymptomatic infection
   expect_bitset_update(variables$detect_u$queue_update_mock(), 0, c(4))
@@ -71,10 +46,32 @@ test_that('update_hrp2_and_render_infections renders counts and marks new infect
   expect_bitset_update(variables$hrp2_origin$queue_update_mock(), 1, c(1, 2, 3), call = 2)
 })
 
-test_that('update_hrp2_and_render_infections does not update hrp2 status when no clinical infections occurred', {
+test_that('render_new_clinical_infections counts treated and untreated clinical infections', {
   timestep <- 10
   population <- 6
   parameters <- get_parameters(list(human_population = population))
+  variables <- list(birth = individual::IntegerVariable$new(rep(0, population)))
+  renderer <- mock_render(timestep)
+
+  # asymptomatic infections never reach this renderer, so they cannot be
+  # counted towards the treated/untreated totals
+  render_new_clinical_infections(
+    variables,
+    renderer,
+    parameters,
+    timestep,
+    to_D = individual::Bitset$new(population)$insert(c(1, 2)),
+    treated = individual::Bitset$new(population)$insert(c(3))
+  )
+
+  mockery::expect_args(renderer$render_mock(), 1, 'n_untreated_infections', 2, timestep)
+  mockery::expect_args(renderer$render_mock(), 2, 'n_treated_infections', 1, timestep)
+})
+
+test_that('update_hrp2 does not update hrp2 status when no clinical infections occurred', {
+  timestep <- 10
+  population <- 6
+  parameters <- set_hrp2_parameters(get_parameters(list(human_population = population)))
 
   variables <- list(
     birth = individual::IntegerVariable$new(rep(0, population)),
@@ -86,23 +83,15 @@ test_that('update_hrp2_and_render_infections does not update hrp2 status when no
   treated <- individual::Bitset$new(population)
   to_A <- individual::Bitset$new(population)
 
-  update_hrp2_and_render_infections(
-    variables,
-    renderer,
-    parameters,
-    timestep,
-    to_D,
-    treated,
-    to_A
-  )
+  update_hrp2(variables, parameters, to_D, treated, to_A)
 
   mockery::expect_called(variables$hrp2$queue_update_mock(), 0)
 })
 
-test_that('update_hrp2_and_render_infections marks new asymptomatic infections hrp2 positive without counting them as treated/untreated', {
+test_that('update_hrp2 marks new asymptomatic infections hrp2 positive without counting them as treated/untreated', {
   timestep <- 10
   population <- 4
-  parameters <- get_parameters(list(human_population = population))
+  parameters <- set_hrp2_parameters(get_parameters(list(human_population = population)))
 
   variables <- list(
     birth = individual::IntegerVariable$new(rep(0, population)),
@@ -117,20 +106,9 @@ test_that('update_hrp2_and_render_infections marks new asymptomatic infections h
   treated <- individual::Bitset$new(population)
   to_A <- individual::Bitset$new(population)$insert(c(2, 4))
 
-  mockery::stub(update_hrp2_and_render_infections, 'stats::runif', mockery::mock(c(0, 0)))
+  mockery::stub(update_hrp2, 'stats::runif', mockery::mock(c(0, 0)))
 
-  update_hrp2_and_render_infections(
-    variables,
-    renderer,
-    parameters,
-    timestep,
-    to_D,
-    treated,
-    to_A
-  )
-
-  mockery::expect_args(renderer$render_mock(), 1, 'n_untreated_infections', 0, timestep)
-  mockery::expect_args(renderer$render_mock(), 2, 'n_treated_infections', 0, timestep)
+  update_hrp2(variables, parameters, to_D, treated, to_A)
 
   expect_bitset_update(variables$hrp2$queue_update_mock(), 1, c(2, 4))
   expect_bitset_update(variables$hrp2_origin$queue_update_mock(), 2, c(2, 4))
@@ -163,7 +141,7 @@ test_that('hrp2 is falciparum only: set_hrp2_parameters rejects a vivax paramete
 })
 
 test_that('hrp2 is falciparum only: no hrp2 processes or outputs for a vivax parameter set', {
-  pf <- get_parameters(list(human_population = 20))
+  pf <- set_hrp2_parameters(get_parameters(list(human_population = 20)))
   pf <- set_equilibrium(pf, init_EIR = 5)
   pv <- get_parameters(parasite = "vivax", overrides = list(human_population = 20))
   pv <- set_equilibrium(pv, init_EIR = 5)
@@ -172,7 +150,7 @@ test_that('hrp2 is falciparum only: no hrp2 processes or outputs for a vivax par
   expect_false('n_hrp2_positive' %in% names(run_simulation(5, pv)))
 })
 
-test_that('update_hrp2_and_render_infections leaves hrp2 alone for a vivax parameter set', {
+test_that('render_new_clinical_infections renders counts for a vivax parameter set, with no hrp2 state', {
   population <- 3
   parameters <- get_parameters(parasite = "vivax", overrides = list(human_population = population))
   renderer <- individual::Render$new(timesteps = 5)
@@ -183,11 +161,10 @@ test_that('update_hrp2_and_render_infections leaves hrp2 alone for a vivax param
     detect_u = mock_double(rep(0.5, population))
   )
 
-  update_hrp2_and_render_infections(
+  render_new_clinical_infections(
     variables, renderer, parameters, timestep = 1,
     to_D = individual::Bitset$new(population)$insert(1),
-    treated = individual::Bitset$new(population)$insert(2),
-    to_A = individual::Bitset$new(population)$insert(3)
+    treated = individual::Bitset$new(population)$insert(2)
   )
 
   # the new-infection counts are not hrp2 specific, so they are still rendered
@@ -198,10 +175,10 @@ test_that('update_hrp2_and_render_infections leaves hrp2 alone for a vivax param
   mockery::expect_called(variables$detect_u$queue_update_mock(), 0)
 })
 
-test_that('update_hrp2_and_render_infections marks every new asymptomatic infection hrp2 positive, LM-detectable or not', {
+test_that('update_hrp2 marks every new asymptomatic infection hrp2 positive, LM-detectable or not', {
   timestep <- 10
   population <- 3
-  parameters <- get_parameters(list(human_population = population))
+  parameters <- set_hrp2_parameters(get_parameters(list(human_population = population)))
 
   variables <- list(
     birth = individual::IntegerVariable$new(rep(-20 * 365, population)),
@@ -217,48 +194,32 @@ test_that('update_hrp2_and_render_infections marks every new asymptomatic infect
   to_A <- individual::Bitset$new(population)$insert(c(1, 2, 3))
 
   # draws at or above any LM detection probability for individuals 2 and 3
-  mockery::stub(update_hrp2_and_render_infections, 'stats::runif', mockery::mock(c(0, .999, 1)))
+  mockery::stub(update_hrp2, 'stats::runif', mockery::mock(c(0, .999, 1)))
 
-  update_hrp2_and_render_infections(
-    variables,
-    renderer,
-    parameters,
-    timestep,
-    to_D,
-    treated,
-    to_A
-  )
+  update_hrp2(variables, parameters, to_D, treated, to_A)
 
   expect_bitset_update(variables$detect_u$queue_update_mock(), c(0, .999, 1), c(1, 2, 3))
   expect_bitset_update(variables$hrp2$queue_update_mock(), 1, c(1, 2, 3))
   expect_bitset_update(variables$hrp2_origin$queue_update_mock(), 2, c(1, 2, 3))
 })
 
-test_that('update_hrp2_and_render_infections renders age-stratified counts when configured', {
+test_that('render_new_clinical_infections renders age-stratified counts when configured', {
   timestep <- 10
   population <- 4
   parameters <- get_parameters(list(human_population = population))
-  parameters <- set_epi_outputs(parameters, hrp2 = c(0, 1825, 100 * 365))
+  # age bands for these counts are their own parameter, independent of hrp2
+  parameters <- set_epi_outputs(parameters, new_clinical_infections = c(0, 1825, 100 * 365))
 
-  variables <- list(
-    birth = individual::IntegerVariable$new(-c(1, 20, 40, 60) * 365),
-    hrp2 = mock_integer(rep(0, population)),
-    hrp2_origin = mock_integer(rep(0, population))
-  )
+  variables <- list(birth = individual::IntegerVariable$new(-c(1, 20, 40, 60) * 365))
   renderer <- mock_render(timestep)
 
-  to_D <- individual::Bitset$new(population)$insert(1)
-  treated <- individual::Bitset$new(population)$insert(3)
-  to_A <- individual::Bitset$new(population)
-
-  update_hrp2_and_render_infections(
+  render_new_clinical_infections(
     variables,
     renderer,
     parameters,
     timestep,
-    to_D,
-    treated,
-    to_A
+    to_D = individual::Bitset$new(population)$insert(1),
+    treated = individual::Bitset$new(population)$insert(3)
   )
 
   render_names <- vapply(
@@ -277,10 +238,20 @@ test_that('update_hrp2_and_render_infections renders age-stratified counts when 
   )
 })
 
+test_that('hrp2 age bands no longer drive the clinical infection counts', {
+  parameters <- set_hrp2_parameters(get_parameters(list(human_population = 20)))
+  parameters <- set_epi_outputs(parameters, hrp2 = c(0, 1825))
+  parameters <- set_equilibrium(parameters, init_EIR = 5)
+  output <- run_simulation(5, parameters)
+
+  expect_true('n_hrp2_positive_0_1824' %in% names(output))
+  expect_false('n_untreated_infections_0_1824' %in% names(output))
+})
+
 test_that('create_hrp2_clearance_process clears hrp2-positive individuals in S or U only', {
   timestep <- 30
   population <- 5
-  parameters <- get_parameters(list(human_population = population))
+  parameters <- set_hrp2_parameters(get_parameters(list(human_population = population)))
   parameters <- set_hrp2_parameters(parameters, hrp2_scale = 20)
 
   # individual 1: hrp2 negative, S (ignored)
@@ -315,7 +286,7 @@ test_that('create_hrp2_clearance_process clears hrp2-positive individuals in S o
 test_that('create_hrp2_clearance_process holds hrp2 in A when LM detectable and clears it otherwise', {
   timestep <- 30
   population <- 5
-  parameters <- get_parameters(list(human_population = population))
+  parameters <- set_hrp2_parameters(get_parameters(list(human_population = population)))
   parameters <- set_hrp2_parameters(parameters, hrp2_scale = 20)
 
   # individuals 1-3 and 5 in A; 4 in D (untouched)
@@ -355,7 +326,7 @@ test_that('create_hrp2_clearance_process holds hrp2 in A when LM detectable and 
 test_that('create_hrp2_clearance_process does nothing when no one is hrp2 positive or in A', {
   timestep <- 30
   population <- 3
-  parameters <- get_parameters(list(human_population = population))
+  parameters <- set_hrp2_parameters(get_parameters(list(human_population = population)))
 
   variables <- list(
     hrp2 = mock_integer(rep(0, population)),
@@ -373,7 +344,7 @@ test_that('create_hrp2_clearance_process does nothing when no one is hrp2 positi
 test_that('create_hrp2_clearance_process does nothing when hrp2-positive individuals are all clinical', {
   timestep <- 30
   population <- 2
-  parameters <- get_parameters(list(human_population = population))
+  parameters <- set_hrp2_parameters(get_parameters(list(human_population = population)))
 
   variables <- list(
     hrp2 = mock_integer(c(1, 1)),
@@ -418,7 +389,7 @@ run_hrp2_steps <- function(variables, parameters, steps) {
 
 test_that('hrp2 is never reset to 0 in A: LM-negative people in A only lose it by clearance', {
   n <- 50
-  parameters <- get_parameters(list(human_population = n))
+  parameters <- set_hrp2_parameters(get_parameters(list(human_population = n)))
 
   slow <- run_hrp2_steps(hrp2_test_population(n, 1, 1), set_hrp2_parameters(parameters, hrp2_scale = 1e9), 30)
   expect_equal(slow$hrp2$get_index_of(1)$size(), n)
@@ -457,7 +428,7 @@ test_that('hrp2 is set in A on LM-detectable days, even after clearing', {
 
 test_that('leftover hrp2 is kept when someone in S is reinfected into A, whatever their LM status', {
   population <- 2
-  parameters <- get_parameters(list(human_population = population))
+  parameters <- set_hrp2_parameters(get_parameters(list(human_population = population)))
   # the clearance process runs first and may queue hrp2 = 0 for people still in S
   variables <- hrp2_test_population(population, 1, c(0, 1), state = 'S')
   process <- create_hrp2_clearance_process(
@@ -465,8 +436,8 @@ test_that('leftover hrp2 is kept when someone in S is reinfected into A, whateve
   process(1)
   # then both are reinfected into A (asymptomatic) on the same timestep
   to_A <- individual::Bitset$new(population)$insert(c(1, 2))
-  update_hrp2_and_render_infections(
-    variables, mock_render(1), parameters, 1,
+  update_hrp2(
+    variables, parameters,
     individual::Bitset$new(population), individual::Bitset$new(population), to_A)
   for (v in variables) v$.update()
   expect_equal(variables$hrp2$get_values(), c(1, 1))

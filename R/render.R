@@ -272,6 +272,53 @@ create_age_group_renderer <- function(
 }
 
 
+#' @title Render new clinical infection counts
+#' @description
+#' Renders the number of new clinical infections this timestep, split into
+#' treated (-> Tr) and untreated (-> D), overall and by age band. These counts
+#' describe clinical infection and treatment, not diagnostics, so they are
+#' rendered for every simulation, whatever parasite is used and whether or not
+#' HRP2 is switched on. Age bands are set with
+#' new_clinical_infections_rendering_min_ages/max_ages, usually through
+#' \code{\link{set_epi_outputs}}.
+#' @param variables a list of all of the model variables
+#' @param renderer model render object
+#' @param parameters model parameters
+#' @param timestep current timestep
+#' @param to_D bitset of humans newly moving to state D (untreated clinical)
+#' @param treated bitset of humans newly moving to state Tr (treated clinical)
+#' @noRd
+render_new_clinical_infections <- function(
+    variables,
+    renderer,
+    parameters,
+    timestep,
+    to_D,
+    treated
+) {
+  renderer$render('n_untreated_infections', to_D$size(), timestep)
+  renderer$render('n_treated_infections', treated$size(), timestep)
+
+  incidence_renderer(
+    variables$birth,
+    renderer,
+    to_D,
+    'untreated_infections_',
+    parameters$new_clinical_infections_rendering_min_ages,
+    parameters$new_clinical_infections_rendering_max_ages,
+    timestep
+  )
+  incidence_renderer(
+    variables$birth,
+    renderer,
+    treated,
+    'treated_infections_',
+    parameters$new_clinical_infections_rendering_min_ages,
+    parameters$new_clinical_infections_rendering_max_ages,
+    timestep
+  )
+}
+
 populate_incidence_rendering_columns <- function(renderer, parameters){
   
   # infections must render in all simulations
@@ -279,8 +326,9 @@ populate_incidence_rendering_columns <- function(renderer, parameters){
   renderer$set_default('n_infections', 0)
   renderer$set_default('n_untreated_infections', 0)
 
-  # hrp2 is a p.f antigen, so its columns are only rendered for falciparum
-  if (parameters$parasite == "falciparum") {
+  # hrp2 columns only exist when hrp2 tracking is switched on with
+  # set_hrp2_parameters() (falciparum only)
+  if (isTRUE(parameters$hrp2)) {
     renderer$set_default('n_hrp2_positive', 0)
   }
 
@@ -293,17 +341,24 @@ populate_incidence_rendering_columns <- function(renderer, parameters){
     renderer$set_default('n_successfully_treated', 0)
   }
 
-  if(length(parameters$hrp2_rendering_min_ages)>0){
-    for (i in seq_along(parameters$hrp2_rendering_min_ages)){
-      lower <- parameters$hrp2_rendering_min_ages[i]
-      upper <- parameters$hrp2_rendering_max_ages[i]
+  # new clinical infection counts by age: not hrp2 specific, so they have
+  # their own age bands
+  if(length(parameters$new_clinical_infections_rendering_min_ages)>0){
+    for (i in seq_along(parameters$new_clinical_infections_rendering_min_ages)){
+      lower <- parameters$new_clinical_infections_rendering_min_ages[i]
+      upper <- parameters$new_clinical_infections_rendering_max_ages[i]
       renderer$set_default(paste0('n_untreated_infections_', lower, '_', upper), 0)
-      if (parameters$parasite == "falciparum") {
-        renderer$set_default(paste0('n_hrp2_positive_', lower, '_', upper), 0)
-      }
       if(sum(unlist(parameters$clinical_treatment_coverages))>0){
         renderer$set_default(paste0('n_treated_infections_', lower, '_', upper), 0)
       }
+    }
+  }
+
+  if(isTRUE(parameters$hrp2) && length(parameters$hrp2_rendering_min_ages)>0){
+    for (i in seq_along(parameters$hrp2_rendering_min_ages)){
+      lower <- parameters$hrp2_rendering_min_ages[i]
+      upper <- parameters$hrp2_rendering_max_ages[i]
+      renderer$set_default(paste0('n_hrp2_positive_', lower, '_', upper), 0)
     }
   }
   

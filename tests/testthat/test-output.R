@@ -80,10 +80,14 @@ test_that('Treated/untreated infection counts are a subset of new infections and
 })
 
 test_that('Age-stratified treated/untreated infection and hrp2 positive counts are present in output', {
-  parameters <- get_parameters(list(human_population = 200))
+  parameters <- set_hrp2_parameters(get_parameters(list(human_population = 200)))
   parameters <- set_drugs(parameters, list(AL_params))
   parameters <- set_clinical_treatment(parameters, 1, 1, .5)
-  parameters <- set_epi_outputs(parameters, hrp2 = c(0, 1825))
+  parameters <- set_epi_outputs(
+    parameters,
+    hrp2 = c(0, 1825),
+    new_clinical_infections = c(0, 1825)
+  )
   sim <- run_simulation(timesteps = 10, parameters)
 
   expected_cols <- c(
@@ -96,7 +100,7 @@ test_that('Age-stratified treated/untreated infection and hrp2 positive counts a
 })
 
 test_that('hrp2 outputs default to zero when there are no clinical infections yet', {
-  parameters <- get_parameters(list(human_population = 10))
+  parameters <- set_hrp2_parameters(get_parameters(list(human_population = 10)))
   sim <- run_simulation(timesteps = 1, parameters)
 
   expect_true(all(c('n_untreated_infections', 'n_hrp2_positive') %in% names(sim)))

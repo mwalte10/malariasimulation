@@ -297,15 +297,24 @@
 #' * state_count_rendering_max_ages - the corresponding max ages; default = turned off
 #' * n_with_hypnozoites_rendering_min_ages - the minimum ages for number with hypnozoites outputs (p.v only); default = numeric(0)
 #' * n_with_hypnozoites_rendering_max_ages - the corresponding max ages; default = numeric(0)
-#' * hrp2_rendering_min_ages - the minimum ages for age-stratified treated/untreated
-#' infection and HRP2-positive count outputs; default = turned off
+#' * new_clinical_infections_rendering_min_ages - the minimum ages for
+#' age-stratified treated/untreated new clinical infection count outputs;
+#' default = turned off
+#' * new_clinical_infections_rendering_max_ages - the corresponding max ages;
+#' default = turned off
+#' * hrp2_rendering_min_ages - the minimum ages for age-stratified
+#' HRP2-positive count outputs; default = turned off
 #' * hrp2_rendering_max_ages - the corresponding max ages; default = turned off
 #'
 #' HRP2 antigen persistence (P. falciparum only: HRP2 is a falciparum
 #' antigen and HRP2-detecting RDTs are not used for P. vivax, so the HRP2
 #' processes and outputs are only added for a falciparum parameter set):
-#' please set HRP2 parameters with the convenience function
-#' \code{\link{set_hrp2_parameters}}
+#' please switch HRP2 tracking on, and set its parameters, with the
+#' convenience function \code{\link{set_hrp2_parameters}}
+#'
+#' * hrp2 - whether to track HRP2 antigen status. When FALSE, no HRP2
+#' variables, clearance process or outputs are added to the simulation.
+#' set_hrp2_parameters() sets this to TRUE; default = FALSE
 #'
 #' * hrp2_scale - mean duration of HRP2 positivity once an infection stops
 #' being detectable by light microscopy (LM), in timesteps. Individuals in
@@ -511,6 +520,9 @@ get_parameters <- function(overrides = list(), parasite = "falciparum") {
       n_with_hypnozoites_rendering_max_ages = numeric(0),
       state_count_rendering_min_ages = numeric(0),
       state_count_rendering_max_ages = numeric(0),
+      new_clinical_infections_rendering_min_ages = numeric(0),
+      new_clinical_infections_rendering_max_ages = numeric(0),
+      hrp2 = FALSE,
       hrp2_rendering_min_ages = numeric(0),
       hrp2_rendering_max_ages = numeric(0),
       # HRP2 antigen persistence

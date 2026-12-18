@@ -323,17 +323,25 @@ count outputs (S, A, D, U, Tr); default = turned off
 \item state_count_rendering_max_ages - the corresponding max ages; default = turned off
 \item n_with_hypnozoites_rendering_min_ages - the minimum ages for number with hypnozoites outputs (p.v only); default = numeric(0)
 \item n_with_hypnozoites_rendering_max_ages - the corresponding max ages; default = numeric(0)
-\item hrp2_rendering_min_ages - the minimum ages for age-stratified treated/untreated
-infection and HRP2-positive count outputs; default = turned off
+\item new_clinical_infections_rendering_min_ages - the minimum ages for
+age-stratified treated/untreated new clinical infection count outputs;
+default = turned off
+\item new_clinical_infections_rendering_max_ages - the corresponding max ages;
+default = turned off
+\item hrp2_rendering_min_ages - the minimum ages for age-stratified
+HRP2-positive count outputs; default = turned off
 \item hrp2_rendering_max_ages - the corresponding max ages; default = turned off
 }
 
 HRP2 antigen persistence (P. falciparum only: HRP2 is a falciparum
 antigen and HRP2-detecting RDTs are not used for P. vivax, so the HRP2
 processes and outputs are only added for a falciparum parameter set):
-please set HRP2 parameters with the convenience function
-\code{\link{set_hrp2_parameters}}
+please switch HRP2 tracking on, and set its parameters, with the
+convenience function \code{\link{set_hrp2_parameters}}
 \itemize{
+\item hrp2 - whether to track HRP2 antigen status. When FALSE, no HRP2
+variables, clearance process or outputs are added to the simulation.
+set_hrp2_parameters() sets this to TRUE; default = FALSE
 \item hrp2_scale - mean duration of HRP2 positivity once an infection stops
 being detectable by light microscopy (LM), in timesteps. Individuals in
 D/Tr stay HRP2 positive; every new asymptomatic infection (A) starts HRP2

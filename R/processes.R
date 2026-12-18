@@ -93,9 +93,10 @@ create_processes <- function(
   # ====
   # HRP2
   # ====
-  # HRP2 is a p.f antigen and HRP2-detecting RDTs are not used for p.v, so
-  # the HRP2 processes are only added to a falciparum parameter set.
-  if (parameters$parasite == "falciparum") {
+  # HRP2 tracking is off unless set_hrp2_parameters() was called, which also
+  # requires a falciparum parameter set (HRP2-detecting RDTs are not used for
+  # p.v), so nothing below runs for an ordinary simulation.
+  if (isTRUE(parameters$hrp2)) {
     processes <- c(
       processes,
       hrp2_clearance_process = create_hrp2_clearance_process(variables, parameters)
@@ -292,8 +293,8 @@ create_processes <- function(
     )
   )
 
-  # HRP2 outputs are p.f only (see above)
-  if (parameters$parasite == "falciparum") {
+  # HRP2 outputs only exist when HRP2 tracking is on (see above)
+  if (isTRUE(parameters$hrp2)) {
     processes <- c(
       processes,
       hrp2_renderer = create_hrp2_renderer_process(

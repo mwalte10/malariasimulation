@@ -282,10 +282,10 @@ test_that('relapses are recognised with division between bite infections and rel
     hrp2 = individual::IntegerVariable$new(rep(0, 4))
   )
   
-  # update_hrp2_and_render_infections is not the focus of this test. Using
+  # render_new_clinical_infections is not the focus of this test. Using
   # mockery::stub(..., depth = 2) for bernoulli_multi_p here (as below) walks
   # the call graph of vivax_infection_outcome_process: if
-  # update_hrp2_and_render_infections is left real, its own nested
+  # render_new_clinical_infections is left real, its own nested
   # bernoulli_multi_p call sits at exactly that call depth and gets swept up
   # by the same stub, consuming values meant for calc_mock/bernoulli_mock
   # below. Mixing mockery::stub(..., depth = 2) with other mocks in the same
@@ -293,7 +293,7 @@ test_that('relapses are recognised with division between bite infections and rel
   # testthat::local_mocked_bindings() exclusively for every mock in this test
   # avoids both problems.
   testthat::local_mocked_bindings(
-    update_hrp2_and_render_infections = mockery::mock(),
+    render_new_clinical_infections = mockery::mock(),
     .package = "malariasimulation"
   )
 
