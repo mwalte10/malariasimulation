@@ -55,7 +55,13 @@ test_that('create_variables allows multiple species w different total_M', {
 })
 
 test_that('create_variables initialises hrp2 to 0 (negative) for everyone', {
-  params <- get_parameters(list(human_population = 10))
+  params <- set_hrp2_parameters(get_parameters(list(human_population = 10)))
   variables <- create_variables(params)
   expect_equal(variables$hrp2$get_values(), rep(0, 10))
+})
+
+test_that('create_variables omits the hrp2 variables unless hrp2 is switched on', {
+  params <- get_parameters(list(human_population = 10))
+  variables <- create_variables(params)
+  expect_false(any(c('hrp2', 'hrp2_origin', 'detect_u') %in% names(variables)))
 })

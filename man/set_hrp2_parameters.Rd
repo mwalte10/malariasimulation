@@ -4,28 +4,37 @@
 \alias{set_hrp2_parameters}
 \title{Parameterise HRP2 antigen persistence}
 \usage{
-set_hrp2_parameters(
-  parameters,
-  hrp2_scale = NULL,
-  hrp2_asymptomatic_prob = NULL
-)
+set_hrp2_parameters(parameters, hrp2_scale = NULL)
 }
 \arguments{
 \item{parameters}{model parameters}
 
-\item{hrp2_scale}{mean duration between infection clearance and HRP2
-clearance, in timesteps (the same rate is used for everyone - treated and
-untreated individuals alike); default = NULL (leave unchanged)}
-
-\item{hrp2_asymptomatic_prob}{probability that a new asymptomatic infection which is
-detectable by light microscopy is also HRP2 positive; default = NULL (leave unchanged)}
+\item{hrp2_scale}{mean duration of HRP2 positivity after an infection
+stops being detectable by light microscopy, in timesteps (the same rate
+is used for everyone); default = NULL (leave unchanged)}
 }
 \description{
-Sets the mean duration between an infection actually clearing and HRP2
-becoming undetectable (a exponential/constant-hazard clearance process,
-matching how infections are cleared elsewhere in the model - e.g.
-dd/da/du/dt, see \code{\link{get_parameters}}), and the probability that
-a new asymptomatic infection is HRP2 positive. See
-\code{\link{get_parameters}} for details and current (placeholder)
-defaults.
+Sets the mean duration of HRP2 positivity once an infection stops being
+detectable by light microscopy (in A below the LM threshold, A -> U, or
+Tr -> S) (an exponential/constant-hazard clearance process, matching how
+infections are cleared elsewhere in the model - e.g. dd/da/du/dt, see
+\code{\link{get_parameters}}). Every new clinical or asymptomatic
+infection is HRP2 positive, so hrp2_scale is the only HRP2 parameter. See
+\code{\link{get_parameters}} for details and the current (placeholder)
+default.
+
+Calling this function is what switches HRP2 tracking on: it sets
+parameters$hrp2 to TRUE, and the HRP2 variables, clearance process and
+outputs are only added to a simulation when that is TRUE. A simulation run
+without it carries no HRP2 state and renders no HRP2 columns.
+
+HRP2 is a P. falciparum antigen and HRP2-detecting RDTs are not used for
+P. vivax, so this function only accepts a falciparum parameter set (see
+\code{\link{run_simulation}}).
+
+There is no longer an hrp2_asymptomatic_prob parameter. It scaled the
+probability that an asymptomatic infection was HRP2 positive, which is no
+longer needed: HRP2 is assumed to be present whenever parasite density is
+above the limit of LM detection, and to start declining once the
+asymptomatic infection is no longer LM detectable.
 }

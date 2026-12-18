@@ -12,6 +12,7 @@ set_epi_outputs(
   severe_incidence = NULL,
   prevalence = NULL,
   state_count = NULL,
+  new_clinical_infections = NULL,
   hrp2 = NULL,
   n_with_hypnozoites = NULL,
   ica = NULL,
@@ -40,8 +41,12 @@ set_epi_outputs(
 
 \item{state_count}{age breaks for age-stratified state count outputs (S, A, D, U, Tr); default = NULL}
 
-\item{hrp2}{age breaks for age-stratified treated/untreated new clinical infection
-counts and HRP2-positive counts; default = NULL}
+\item{new_clinical_infections}{age breaks for age-stratified treated/untreated
+new clinical infection counts; default = NULL}
+
+\item{hrp2}{age breaks for age-stratified HRP2-positive counts; only
+rendered when HRP2 tracking is switched on with
+\code{\link{set_hrp2_parameters}}; default = NULL}
 
 \item{n_with_hypnozoites}{age breaks for individuals with hypnozoites outputs (pv only); default = NULL}
 

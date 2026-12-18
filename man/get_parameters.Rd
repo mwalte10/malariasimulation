@@ -323,29 +323,35 @@ count outputs (S, A, D, U, Tr); default = turned off
 \item state_count_rendering_max_ages - the corresponding max ages; default = turned off
 \item n_with_hypnozoites_rendering_min_ages - the minimum ages for number with hypnozoites outputs (p.v only); default = numeric(0)
 \item n_with_hypnozoites_rendering_max_ages - the corresponding max ages; default = numeric(0)
-\item hrp2_rendering_min_ages - the minimum ages for age-stratified treated/untreated
-infection and HRP2-positive count outputs; default = turned off
+\item new_clinical_infections_rendering_min_ages - the minimum ages for
+age-stratified treated/untreated new clinical infection count outputs;
+default = turned off
+\item new_clinical_infections_rendering_max_ages - the corresponding max ages;
+default = turned off
+\item hrp2_rendering_min_ages - the minimum ages for age-stratified
+HRP2-positive count outputs; default = turned off
 \item hrp2_rendering_max_ages - the corresponding max ages; default = turned off
 }
 
-HRP2 antigen persistence:
-please set HRP2 parameters with the convenience function
-\code{\link{set_hrp2_parameters}}
+HRP2 antigen persistence (P. falciparum only: HRP2 is a falciparum
+antigen and HRP2-detecting RDTs are not used for P. vivax, so the HRP2
+processes and outputs are only added for a falciparum parameter set):
+please switch HRP2 tracking on, and set its parameters, with the
+convenience function \code{\link{set_hrp2_parameters}}
 \itemize{
-\item hrp2_scale - mean duration between an infection actually clearing
-(state == 'S') and HRP2 becoming undetectable, in timesteps. Individuals
-remain HRP2 positive with no decay while still infected (D/A/U/Tr); once
-they reach S, HRP2 clears via a constant per-timestep hazard of
-1/hrp2_scale, the same exponential/memoryless convention used for
-clearing infections elsewhere in the model (e.g. dd/da/du/dt). The same
-hazard is used for everyone - treated individuals clear HRP2 sooner only
-because their underlying infection resolves faster (Tr -> S) than an
-untreated one (D -> A -> U -> S); default = 20 (placeholder, not yet
-calibrated)
-\item hrp2_asymptomatic_prob - probability that a new asymptomatic infection
-which is detectable by light microscopy is also HRP2 positive (new
-clinical infections are always assumed HRP2 positive); default = 1
-(placeholder, not yet calibrated)
+\item hrp2 - whether to track HRP2 antigen status. When FALSE, no HRP2
+variables, clearance process or outputs are added to the simulation.
+set_hrp2_parameters() sets this to TRUE; default = FALSE
+\item hrp2_scale - mean duration of HRP2 positivity once an infection stops
+being detectable by light microscopy (LM), in timesteps. Individuals in
+D/Tr stay HRP2 positive; every new asymptomatic infection (A) starts HRP2
+positive, and individuals in A who are LM detectable are kept HRP2
+positive, because HRP2 is assumed to be present whenever parasite density
+is above the limit of LM detection; HRP2-positive individuals who are LM negative (in A below the
+LM threshold, in U, or in S) clear HRP2 via a constant per-timestep
+hazard of 1/hrp2_scale, the same exponential/memoryless convention used
+for clearing infections elsewhere in the model (e.g. dd/da/du/dt);
+default = 20 (placeholder, not yet calibrated)
 }
 
 Age structured mean immunity (/hyponozoite) rendering:

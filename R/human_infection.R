@@ -354,15 +354,18 @@ falciparum_infection_outcome_process <- function(
     to_A <- infected_humans$and(clinical$not(FALSE))
     to_U <- NULL
 
-    update_hrp2_and_render_infections(
+    render_new_clinical_infections(
       variables,
       renderer,
       parameters,
       timestep,
       to_D,
-      treated,
-      to_A
+      treated
     )
+
+    if (isTRUE(parameters$hrp2)) {
+      update_hrp2(variables, parameters, to_D, treated, to_A)
+    }
 
     schedule_infections(
       parameters,
@@ -465,15 +468,18 @@ vivax_infection_outcome_process <- function(
     to_A <- lm_detectable$and(clinical$not(F))
     to_D <- clinical$and(treated$not(F))
 
-    update_hrp2_and_render_infections(
+    render_new_clinical_infections(
       variables,
       renderer,
       parameters,
       timestep,
       to_D,
-      treated,
-      to_A
+      treated
     )
+
+    if (isTRUE(parameters$hrp2)) {
+      update_hrp2(variables, parameters, to_D, treated, to_A)
+    }
 
     schedule_infections(
       parameters,

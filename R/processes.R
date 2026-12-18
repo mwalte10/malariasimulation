@@ -93,10 +93,15 @@ create_processes <- function(
   # ====
   # HRP2
   # ====
-  processes <- c(
-    processes,
-    hrp2_clearance_process = create_hrp2_clearance_process(variables, parameters)
-  )
+  # HRP2 tracking is off unless set_hrp2_parameters() was called, which also
+  # requires a falciparum parameter set (HRP2-detecting RDTs are not used for
+  # p.v), so nothing below runs for an ordinary simulation.
+  if (isTRUE(parameters$hrp2)) {
+    processes <- c(
+      processes,
+      hrp2_clearance_process = create_hrp2_clearance_process(variables, parameters)
+    )
+  }
 
   # =====================================================
   # Competing Hazard Outcomes (infections and disease progression)
@@ -269,15 +274,6 @@ create_processes <- function(
       parameters,
       renderer
     ),
-    hrp2_renderer = create_hrp2_renderer_process(
-      renderer,
-      variables
-    ),
-    hrp2_age_renderer = create_hrp2_age_renderer_process(
-      variables,
-      parameters,
-      renderer
-    ),
     age_group_renderer = create_age_group_renderer(
       variables$birth,
       parameters,
@@ -296,6 +292,22 @@ create_processes <- function(
       parameters
     )
   )
+
+  # HRP2 outputs only exist when HRP2 tracking is on (see above)
+  if (isTRUE(parameters$hrp2)) {
+    processes <- c(
+      processes,
+      hrp2_renderer = create_hrp2_renderer_process(
+        renderer,
+        variables
+      ),
+      hrp2_age_renderer = create_hrp2_age_renderer_process(
+        variables,
+        parameters,
+        renderer
+      )
+    )
+  }
 
   if (parameters$individual_mosquitoes) {
     processes <- c(
